@@ -1,370 +1,167 @@
-# API Contract (v0.1)
+# API Contract v0.2
 
-This file is the single source of truth for how the parts of the system talk to each other.
-**Rule:** to change an endpoint or a JSON shape, update this file first (in a pull request) and tell the team.
+This file is the single source of truth for how the extension, frontend, backend and ML service talk to each other. If code and this file disagree, fix one of them in the same pull request.
 
-Parts:
-- **Extension / React frontend** call the **Express backend**.
-- **Express backend** calls the **FastAPI ML service**.
-- Only the backend talks to MongoDB and to the LLM API.
+## 1. General rules
 
-| Part | Local base URL |
-|------|----------------|
-| Express backend | `http://localhost:5000/api` |
-| FastAPI ML service | `http://localhost:8000` |
+- All bodies are JSON. Field names are camelCase.
+- Time values are ISO 8601 strings in UTC.
+- Privacy: we only ever send and store the **hostname** (for example `example.com`). Never the full URL, the page content, or cookies.
+- Protected backend routes need the header `Authorization: Bearer <jwt>`.
+- Every error has the same shape and an HTTP status that matches the code:
 
----
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Human readable text", "details": {} } }
+```
 
-## 0. Conventions
+| code | HTTP | meaning |
+|---|---|---|
+| VALIDATION_ERROR | 422 | body is missing fields or has invalid values |
+| UNAUTHORIZED | 401 | missing, invalid or expired token |
+| NOT_FOUND | 404 | scan or resource does not exist |
+| RATE_LIMITED | 429 | too many requests |
+| ML_UNAVAILABLE | 502 | backend could not reach the ML service |
+| INTERNAL_ERROR | 500 | anything else |
 
-- All requests and responses are JSON (`Content-Type: application/json`).
-- Protected backend endpoints need the header: `Authorization: Bearer <JWT>`.
-- Times are ISO 8601 strings in UTC, for example `"2026-10-16T09:30:00Z"`.
-- Names use `camelCase` in the backend API. Feature names use `snake_case` exactly as in the dataset.
-- **Privacy rule:** we store only the site's **hostname** (for example `example.com`), never the full URL, query string, or page content.
+## 2. The verdict (used everywhere)
 
-### Verdict values
-
-`"safe"`, `"suspicious"`, `"threat"` (always lowercase).
-
-### Error format (every endpoint)
+The model is a 3-class Random Forest. A prediction always has this shape:
 
 ```json
 {
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "features.canvas_toDataURL must be a number",
-    "details": {}
-  }
+  "verdict": "safe | suspicious | threat",
+  "probabilities": { "safe": 0.0584, "suspicious": 0.3910, "threat": 0.0250 },
+  "confidence": 0.5841,
+  "uncertain": true,
+  "reasons": [
+    { "feature": "net_unique_third", "value": 22, "impact": 0.2115, "direction": "supports_verdict" }
+  ],
+  "modelVersion": "rf-2026-12-v1-all"
 }
 ```
 
-| HTTP status | `code` | When |
-|-------------|--------|------|
-| 400 | `VALIDATION_ERROR` | Missing or wrong fields |
-| 401 | `UNAUTHORIZED` | Missing, invalid, or expired token |
-| 403 | `FORBIDDEN` | Resource belongs to another user |
-| 404 | `NOT_FOUND` | Scan or user does not exist |
-| 409 | `EMAIL_TAKEN` | Register with an email that exists |
-| 429 | `RATE_LIMITED` | Too many requests |
-| 502 | `ML_SERVICE_ERROR` | Backend could not get an answer from the ML service |
-| 500 | `INTERNAL_ERROR` | Anything unexpected |
+Rules:
 
----
+- `verdict` is the class with the highest probability.
+- `confidence` is that highest probability.
+- `uncertain` is `true` when `confidence < 0.60`. The UI must show "not sure" in that case and must not present the verdict as a firm answer.
+- `reasons` are the top 5 SHAP contributions for the predicted class, sorted by size.
+  - `supports_verdict`: this feature pushed towards the verdict.
+  - `opposes_verdict`: this feature pushed against the verdict.
+- Labels come from tracker-domain lists. A verdict means "contacts many known tracker domains", not "proven to steal data". The UI wording must reflect that.
+- The LLM never changes the verdict. It only rewrites `reasons` in plain English.
 
-## 1. The 60 features
+## 3. ML service (internal, port 8000)
 
-Used by `POST /predict` (ML service) and `POST /scan` (backend). They are sent as an **object with names**, not as a list, so the order in the request does not matter. The ML service puts them in the right order using `feature_columns.json`, which is saved together with the model.
+Only the backend calls this. The browser and the extension never call it directly.
 
-All values are numbers. `first_api_ms` may be `null` (the page never called a sensitive API). All other features must be numbers (use `0` when nothing was counted). **No other keys are allowed** and **no key may be missing**.
+### GET /health
 
-**Hook counts (33):**
-`canvas_toDataURL`, `canvas_toBlob`, `canvas_getImageData`, `canvas_text_draw`, `canvas_measureText`, `canvas_text_before_read`, `webgl_getParameter`, `webgl_getExtension`, `webgl_readPixels`, `webgl_debug_renderer`, `audio_oscillator`, `audio_analyser`, `audio_offline`, `nav_hardwareConcurrency`, `nav_deviceMemory`, `nav_plugins`, `nav_languages`, `screen_reads`, `geo_calls`, `notif_requests`, `media_requests`, `ls_get`, `ls_set`, `ss_get`, `ss_set`, `cookie_writes`, `cookie_reads`, `idb_open`, `beacon_calls`, `beacon_bytes`, `fetch_calls`, `xhr_calls`, `first_api_ms`
-
-**Flag (1):** `has_api_calls` (0 or 1)
-
-**Third-party frame counts (8):**
-`tp_canvas_reads`, `tp_canvas_text`, `tp_measureText`, `tp_webgl_debug`, `tp_audio`, `tp_beacon_calls`, `tp_storage_ops`, `tp_geo_calls`
-
-**Frames (2):** `frames_n`, `frames_third`
-
-**Page structure (6):**
-`page_n_scripts`, `page_n_inline`, `page_inline_chars`, `page_n_iframes`, `page_n_links`, `page_inline_ratio`
-
-**Network (10):**
-`net_req_total`, `net_req_third`, `net_post_third`, `net_post_bytes_third`, `net_pixel_req`, `net_script_req`, `net_script_req_third`, `net_img_req_third`, `net_unique_third`, `net_third_ratio`
-
-> The extension MUST produce exactly these 60 names with the same meaning as the crawler. If a feature is added or removed, bump `modelVersion` and update this file.
-
-### Example `features` object (shortened here, real requests contain all 60)
+Response 200:
 
 ```json
-{
-  "canvas_toDataURL": 2,
-  "canvas_getImageData": 1,
-  "webgl_debug_renderer": 1,
-  "beacon_calls": 4,
-  "first_api_ms": 812,
-  "has_api_calls": 1,
-  "tp_canvas_reads": 2,
-  "net_req_total": 143,
-  "net_req_third": 97,
-  "net_unique_third": 23,
-  "net_third_ratio": 0.68
-}
+{ "status": "ok", "modelVersion": "rf-2026-12-v1-all", "nFeatures": 56 }
 ```
 
----
+### POST /predict
 
-## 2. ML service (FastAPI), called only by the backend
-
-### GET `/health`
-
-Response `200`:
+Request:
 
 ```json
-{ "status": "ok", "modelVersion": "rf-2026-10-v1", "nFeatures": 60 }
+{ "features": { "net_unique_third": 22, "cookie_writes": 30 } }
 ```
 
-### POST `/predict`
+- `features` must contain every feature the model uses (56 for the `all` model). The exact names are listed in `ml-service/models/rf_all_v1.json` under `feature_columns`. That file is the source of truth.
+- Extra keys are ignored, so the extension may send all 60 crawler features.
+- Every value must be a finite number that is 0 or more. Booleans, strings and null are rejected.
+
+Response 200: the verdict object from section 2.
+
+Response 422: the error shape from section 1, with
+`details: { "missing": ["featureName"], "invalid": { "featureName": "-5" } }`.
+
+Switching to the fallback model (46 features, no network counts) is done with the environment variable `MODEL_FILE=rf_no_net_v1.joblib` on the ML service. The contract does not change.
+
+## 4. Backend API (Express, port 5000)
+
+### POST /api/auth/register
+
+Request: `{ "email": "a@b.com", "password": "min 8 chars" }`
+Response 201: `{ "token": "<jwt>", "user": { "id": "...", "email": "a@b.com" } }`
+
+### POST /api/auth/login
+
+Request: `{ "email": "a@b.com", "password": "..." }`
+Response 200: same as register. Wrong credentials give 401 `UNAUTHORIZED`.
+
+### POST /api/scan (protected)
 
 Request:
 
 ```json
 {
-  "features": { "canvas_toDataURL": 2, "...": "all 60 features" }
+  "hostname": "example.com",
+  "features": { "net_unique_third": 22 },
+  "extensionVersion": "0.1.0"
 }
 ```
 
-Response `200`:
+The backend sends `features` to the ML service, saves the result, and returns it.
+
+Response 201:
 
 ```json
 {
+  "scanId": "665f...",
+  "hostname": "example.com",
+  "scannedAt": "2026-12-15T10:00:00Z",
   "verdict": "threat",
-  "probability": 0.91,
+  "probabilities": { "safe": 0.0017, "suspicious": 0.0248, "threat": 0.9735 },
+  "confidence": 0.9735,
   "uncertain": false,
   "reasons": [
-    { "feature": "net_unique_third", "value": 23, "impact": 0.34, "direction": "increases_risk" },
-    { "feature": "tp_canvas_reads",  "value": 2,  "impact": 0.21, "direction": "increases_risk" },
-    { "feature": "beacon_calls",     "value": 4,  "impact": 0.12, "direction": "increases_risk" },
-    { "feature": "cookie_reads",     "value": 0,  "impact": -0.05, "direction": "decreases_risk" },
-    { "feature": "geo_calls",        "value": 0,  "impact": -0.02, "direction": "decreases_risk" }
+    { "feature": "net_unique_third", "value": 22, "impact": 0.2115, "direction": "supports_verdict" }
   ],
-  "modelVersion": "rf-2026-10-v1"
+  "modelVersion": "rf-2026-12-v1-all"
 }
 ```
 
-Field meanings:
+### GET /api/history (protected)
 
-| Field | Meaning |
-|-------|---------|
-| `verdict` | `safe`, `suspicious`, or `threat` |
-| `probability` | Model's calibrated probability that the site is a **threat** (0 to 1) |
-| `uncertain` | `true` when the probability is too close to a threshold. The UI then shows "I'm not sure" |
-| `reasons` | Top 5 SHAP values for this site, sorted by absolute `impact` |
-| `impact` | SHAP value. Positive pushes toward threat, negative toward safe |
-| `modelVersion` | Which saved model produced the answer |
-
-How `verdict` is chosen (thresholds are decided in Phase 2 and written here once final):
-
-```
-probability < T_low            -> safe
-T_low <= probability < T_high  -> suspicious
-probability >= T_high          -> threat
-(T_low and T_high are TBD)
-```
-
-Errors: `422` if a feature is missing, unknown, or not a number (FastAPI default shape is wrapped into the error format above).
-
----
-
-## 3. Backend (Express), called by the extension and the React dashboard
-
-### 3.1 Auth
-
-#### POST `/auth/register`
-
-Request:
+Query: `limit` (default 20, max 100), `before` (optional ISO time, return scans older than this).
+Response 200:
 
 ```json
-{ "email": "student@example.com", "password": "at-least-8-chars", "name": "Sara" }
+{ "items": [ { "scanId": "...", "hostname": "example.com", "scannedAt": "...", "verdict": "safe", "confidence": 0.91, "uncertain": false } ], "nextBefore": "2026-12-14T09:00:00Z" }
 ```
 
-Response `201`:
+`nextBefore` is `null` when there are no more items. The list holds only the summary fields. Use GET /api/scan/:scanId for the full result.
+
+### GET /api/scan/:scanId (protected)
+
+Response 200: the same object as the POST /api/scan response. A scan that belongs to another user gives 404.
+
+### POST /api/explain (protected)
+
+Request: `{ "scanId": "665f..." }`
+The backend gives the LLM only the verdict and the `reasons` list. It never sends the hostname, the URL or the raw page data. The text is cached on the scan, so asking again does not call the LLM again.
+
+Response 200:
 
 ```json
-{
-  "token": "<JWT>",
-  "user": { "id": "665f...", "email": "student@example.com", "name": "Sara" }
-}
+{ "scanId": "665f...", "explanation": "Plain English text.", "cached": false, "generatedBy": "gemini" }
 ```
 
-Errors: `400 VALIDATION_ERROR`, `409 EMAIL_TAKEN`.
+If the LLM fails, the response is 200 with a fixed template text built from the reasons and `"generatedBy": "template"`. The user always gets an explanation.
 
-#### POST `/auth/login`
+### POST /api/feedback (protected)
 
-Request:
+Request: `{ "scanId": "665f...", "agree": false, "comment": "optional, max 500 chars" }`
+Response 201: `{ "ok": true }`
 
-```json
-{ "email": "student@example.com", "password": "at-least-8-chars" }
-```
+Feedback is saved for later review. It is never used to retrain the model automatically.
 
-Response `200`: same shape as register.
-Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` (wrong email or password).
+## 5. Versioning
 
-### 3.2 Scan (protected)
-
-#### POST `/scan`
-
-The extension sends the 60 features it measured. The backend validates them, calls the ML service, saves the scan, and returns the result.
-
-Request:
-
-```json
-{
-  "domain": "example.com",
-  "source": "extension",
-  "features": { "canvas_toDataURL": 2, "...": "all 60 features" }
-}
-```
-
-Response `201`:
-
-```json
-{
-  "scanId": "6660a1...",
-  "domain": "example.com",
-  "verdict": "threat",
-  "probability": 0.91,
-  "uncertain": false,
-  "reasons": [
-    { "feature": "net_unique_third", "value": 23, "impact": 0.34, "direction": "increases_risk" }
-  ],
-  "modelVersion": "rf-2026-10-v1",
-  "createdAt": "2026-10-16T09:30:00Z"
-}
-```
-
-Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `429 RATE_LIMITED`, `502 ML_SERVICE_ERROR`.
-
-### 3.3 History (protected)
-
-#### GET `/history?page=1&limit=20&verdict=threat`
-
-`page` (default 1), `limit` (default 20, max 100), and `verdict` are optional. Returns only the logged-in user's scans, newest first.
-
-Response `200`:
-
-```json
-{
-  "items": [
-    {
-      "scanId": "6660a1...",
-      "domain": "example.com",
-      "verdict": "threat",
-      "probability": 0.91,
-      "uncertain": false,
-      "createdAt": "2026-10-16T09:30:00Z"
-    }
-  ],
-  "page": 1,
-  "limit": 20,
-  "total": 57
-}
-```
-
-#### GET `/history/:scanId`
-
-Response `200`: the full scan, same shape as the `POST /scan` response plus the saved `features` object and `feedback` (or `null`):
-
-```json
-{
-  "scanId": "6660a1...",
-  "domain": "example.com",
-  "verdict": "threat",
-  "probability": 0.91,
-  "uncertain": false,
-  "reasons": [],
-  "features": {},
-  "modelVersion": "rf-2026-10-v1",
-  "createdAt": "2026-10-16T09:30:00Z",
-  "feedback": { "correct": false, "suggestedVerdict": "suspicious", "comment": "I trust this site" }
-}
-```
-
-Errors: `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`.
-
-### 3.4 Feedback (protected)
-
-#### POST `/feedback`
-
-The user answers "Was this right?". Saved for future retraining. One feedback per scan per user (sending again replaces the old one).
-
-Request:
-
-```json
-{
-  "scanId": "6660a1...",
-  "correct": false,
-  "suggestedVerdict": "suspicious",
-  "comment": "I trust this site"
-}
-```
-
-`suggestedVerdict` and `comment` are optional. `comment` max 500 characters.
-
-Response `201`:
-
-```json
-{ "feedbackId": "6661b2...", "scanId": "6660a1...", "createdAt": "2026-10-16T09:35:00Z" }
-```
-
-Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`.
-
-### 3.5 AI explanation (protected)
-
-The LLM only rewrites the model's reasons in plain English. It never changes the verdict, probability, or reasons. The response always includes the confidence next to the text.
-
-#### POST `/explain`
-
-Request:
-
-```json
-{ "scanId": "6660a1..." }
-```
-
-Response `200`:
-
-```json
-{
-  "scanId": "6660a1...",
-  "verdict": "threat",
-  "probability": 0.91,
-  "uncertain": false,
-  "explanation": "This site contacts many third-party trackers and reads your browser's canvas, which is a common way to identify a device.",
-  "cached": true,
-  "createdAt": "2026-10-16T09:31:00Z"
-}
-```
-
-`cached` is `true` when the text came from the `explanations` collection instead of a new LLM call.
-Errors: `401 UNAUTHORIZED`, `403 FORBIDDEN`, `404 NOT_FOUND`, `429 RATE_LIMITED`, `502 LLM_ERROR`.
-
-#### POST `/explain/chat` (draft, Phase 6)
-
-Follow-up questions about one scan. Shape may change when we reach Phase 6.
-
-Request: `{ "scanId": "6660a1...", "message": "What is canvas fingerprinting?" }`
-Response: `{ "reply": "..." }`
-
-### 3.6 Health
-
-#### GET `/health`
-
-Response `200`: `{ "status": "ok" }`
-
----
-
-## 4. MongoDB collections (for reference)
-
-| Collection | Main fields |
-|------------|-------------|
-| `users` | `email` (unique), `passwordHash`, `name`, `createdAt` |
-| `scans` | `userId`, `domain`, `features`, `verdict`, `probability`, `uncertain`, `reasons`, `modelVersion`, `source`, `createdAt` |
-| `feedback` | `scanId`, `userId`, `correct`, `suggestedVerdict`, `comment`, `createdAt` |
-| `explanations` | `scanId`, `text`, `model`, `createdAt` |
-
----
-
-## 5. Mock data for parallel work
-
-Until the real parts exist, everyone uses the example JSON in this file as fake data:
-- The **frontend** person builds pages from the `POST /scan`, `GET /history`, and `POST /explain` examples.
-- The **backend** person fakes the ML service with the `POST /predict` example.
-- The **ML service** person tests with a request that has all 60 features.
-
-## 6. Change log
-
-| Date | Version | Change | Who |
-|------|---------|--------|-----|
-| 2026-10-16 | 0.1 | First draft | team |
+- Any breaking change to a request or response bumps this file's version (v0.3, v0.4 and so on) and is announced to the team.
+- Adding a new optional field is not breaking.
