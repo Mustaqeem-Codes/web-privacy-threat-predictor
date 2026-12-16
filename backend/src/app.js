@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import authRouter from "./routes/auth.js";
 import healthRouter from "./routes/health.js";
+import scanRouter from "./routes/scan.js";
 
 const app = express();
 
@@ -15,6 +16,7 @@ app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/scan", scanRouter);
 
 app.use(notFound);
 app.use(errorHandler);
