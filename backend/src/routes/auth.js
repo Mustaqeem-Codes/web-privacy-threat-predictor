@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
+import { authLimiter, registerLimiter } from "../middleware/rateLimit.js";
 import User from "../models/User.js";
 import { signToken } from "../utils/token.js";
 
@@ -33,7 +34,7 @@ function emailTaken() {
   });
 }
 
-router.post("/register", async (req, res, next) => {
+router.post("/register", registerLimiter, async (req, res, next) => {
   try {
     const { email, password } = checkCredentials(req.body);
     if (await User.exists({ email })) throw emailTaken();
@@ -53,7 +54,7 @@ router.post("/register", async (req, res, next) => {
   }
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", authLimiter, async (req, res, next) => {
   try {
     const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const password = typeof req.body?.password === "string" ? req.body.password : "";

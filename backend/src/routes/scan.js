@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
+import { scanLimiter } from "../middleware/rateLimit.js";
 import Scan from "../models/Scan.js";
 import { predict } from "../services/mlClient.js";
 
@@ -54,7 +55,7 @@ function scanToJson(s) {
   };
 }
 
-router.post("/", async (req, res, next) => {
+router.post("/", scanLimiter, async (req, res, next) => {
   try {
     const { hostname, features, extensionVersion } = checkScanBody(req.body);
     const result = await predict(features);
