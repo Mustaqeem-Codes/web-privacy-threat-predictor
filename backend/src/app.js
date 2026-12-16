@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import authRouter from "./routes/auth.js";
+import feedbackRouter from "./routes/feedback.js";
 import healthRouter from "./routes/health.js";
 import historyRouter from "./routes/history.js";
 import scanRouter from "./routes/scan.js";
@@ -19,6 +20,7 @@ app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/scan", scanRouter);
 app.use("/api/history", historyRouter);
+app.use("/api/feedback", feedbackRouter);
 
 app.use(notFound);
 app.use(errorHandler);
