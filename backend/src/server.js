@@ -7,6 +7,9 @@ async function startServer() {
     if (!config.mongoUri) {
       throw new Error("MONGODB_URI is missing in backend/.env");
     }
+    if (!config.jwtSecret) {
+      throw new Error("JWT_SECRET is missing in backend/.env");
+    }
 
     await mongoose.connect(config.mongoUri);
     console.log(`MongoDB connected (database: ${mongoose.connection.name})`);

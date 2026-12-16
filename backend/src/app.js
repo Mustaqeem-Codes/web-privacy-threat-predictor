@@ -4,6 +4,7 @@ import helmet from "helmet";
 
 import { config } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import authRouter from "./routes/auth.js";
 import healthRouter from "./routes/health.js";
 
 const app = express();
@@ -13,6 +14,7 @@ app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/health", healthRouter);
+app.use("/api/auth", authRouter);
 
 app.use(notFound);
 app.use(errorHandler);
