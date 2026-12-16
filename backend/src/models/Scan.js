@@ -26,6 +26,7 @@ const scanSchema = new mongoose.Schema(
     reasons: [reasonSchema],
     modelVersion: { type: String, required: true },
     explanation: { type: String, default: null },
+    explanationSource: { type: String, default: "" },
   },
   { timestamps: true }
 );

@@ -30,3 +30,11 @@ export const scanLimiter = rateLimit({
   limit: 30,
   keyGenerator: (req) => req.userId,
 });
+
+// Explain calls an outside LLM, so it is stricter: 10 per minute per user.
+export const explainLimiter = rateLimit({
+  ...base,
+  windowMs: 60 * 1000,
+  limit: 10,
+  keyGenerator: (req) => req.userId,
+});
