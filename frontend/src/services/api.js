@@ -2,6 +2,18 @@ const API_BASE_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000').r
 
 export const TOKEN_STORAGE_KEY = 'pl_token';
 
+export const API_ERROR_CODES = Object.freeze({
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  NOT_FOUND: 'NOT_FOUND',
+  RATE_LIMITED: 'RATE_LIMITED',
+  ML_UNAVAILABLE: 'ML_UNAVAILABLE',
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
+  NETWORK: 'NETWORK',
+  INVALID_TOKEN: 'INVALID_TOKEN',
+  STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+});
+
 let unauthorizedHandler = null;
 
 export function setOnUnauthorized(handler) {
@@ -16,11 +28,23 @@ export function getStoredToken() {
   }
 }
 
+export class ApiError extends Error {
+  constructor({ status = 0, code = API_ERROR_CODES.INTERNAL_ERROR, message = 'Something went wrong.', details = {} }) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details || {};
+  }
+}
+
 export function setStoredToken(token) {
-  if (typeof token !== 'string' || token.length === 0) {
+  if (typeof token !== 'string' || token.trim().length === 0) {
     throw new ApiError({
-      code: 'INVALID_TOKEN',
-      message: 'The server did not return a valid session token.',
+      status: 0,
+      code: API_ERROR_CODES.INVALID_TOKEN,
+      message: 'Received an invalid session token.',
+      details: {},
     });
   }
 
@@ -28,8 +52,10 @@ export function setStoredToken(token) {
     window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
   } catch {
     throw new ApiError({
-      code: 'STORAGE_UNAVAILABLE',
-      message: 'Unable to save your session in this browser. Check your storage settings and try again.',
+      status: 0,
+      code: API_ERROR_CODES.STORAGE_UNAVAILABLE,
+      message: "Your account was created, but this browser couldn't save your login. Please log in on the next page.",
+      details: {},
     });
   }
 }
@@ -38,17 +64,7 @@ export function clearStoredToken() {
   try {
     window.localStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
-    // Preserve the existing best-effort cleanup behavior.
-  }
-}
-
-export class ApiError extends Error {
-  constructor({ status = 0, code = 'UNKNOWN_ERROR', message = 'Something went wrong.', details = {} }) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = code;
-    this.details = details || {};
+    // Ignore storage failures
   }
 }
 
@@ -76,7 +92,7 @@ async function request(path, { method = 'GET', body, protectedRoute = false, ski
   } catch {
     throw new ApiError({
       status: 0,
-      code: 'NETWORK',
+      code: API_ERROR_CODES.NETWORK,
       message: "Can't reach the server. Check your connection and try again.",
       details: {},
     });
@@ -96,7 +112,7 @@ async function request(path, { method = 'GET', body, protectedRoute = false, ski
     const errObj = data && typeof data === 'object' && data.error ? data.error : {};
     const apiError = new ApiError({
       status: response.status,
-      code: errObj.code || (response.status === 401 ? 'UNAUTHORIZED' : 'INTERNAL_ERROR'),
+      code: errObj.code || (response.status === 401 ? API_ERROR_CODES.UNAUTHORIZED : API_ERROR_CODES.INTERNAL_ERROR),
       message: errObj.message || 'Something went wrong. Please try again.',
       details: errObj.details || {},
     });

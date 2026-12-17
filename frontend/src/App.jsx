@@ -23,10 +23,20 @@ function GuestOnlyRoute({ children }) {
   return children;
 }
 
+function prefersReducedMotion() {
+  try {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
 function RouteFocusAndScrollManager() {
   const { pathname, hash } = useLocation();
 
   useEffect(() => {
+    const reduced = prefersReducedMotion();
+
     if (hash) {
       const timer = window.setTimeout(() => {
         scrollToSection(hash);
@@ -34,10 +44,14 @@ function RouteFocusAndScrollManager() {
       return () => window.clearTimeout(timer);
     }
 
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    window.scrollTo({
+      top: 0,
+      left: 0,
+      behavior: reduced ? 'auto' : 'auto',
+    });
 
     const timer = window.setTimeout(() => {
-      const heading = document.querySelector('main h1') || document.querySelector('h1');
+      const heading = document.querySelector('main h1');
       if (heading) {
         if (!heading.hasAttribute('tabindex')) {
           heading.setAttribute('tabindex', '-1');
