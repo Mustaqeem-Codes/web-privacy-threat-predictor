@@ -83,3 +83,7 @@ Thumbs.db
 *.njsproj
 *.sln
 *.swp
+
+crawler/node_modules/
+crawler/data/
+crawler/data_v1/
