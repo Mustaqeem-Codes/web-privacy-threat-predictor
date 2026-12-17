@@ -1,0 +1,61 @@
+.not-found {
+  padding-block: var(--section-pad-y);
+  background-color: var(--color-bg);
+}
+
+.not-found__container {
+  max-width: 640px;
+}
+
+.not-found__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-4);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-8) var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+
+.not-found__icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand);
+}
+
+.not-found__title {
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+}
+
+.not-found__title:focus {
+  outline: none;
+}
+
+.not-found__text {
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.not-found__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  width: 100%;
+}
+
+@media (min-width: 480px) {
+  .not-found__actions {
+    width: auto;
+  }
+}

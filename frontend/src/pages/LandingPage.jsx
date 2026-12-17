@@ -1,4 +1,3 @@
-import Header from '../components/Header';
 import Hero from '../components/Hero';
 import SignalsStrip from '../components/SignalsStrip';
 import LiveDemo from '../components/LiveDemo';
@@ -8,24 +7,22 @@ import Features from '../components/Features';
 import PrivacyHonesty from '../components/PrivacyHonesty';
 import Faq from '../components/Faq';
 import FinalCta from '../components/FinalCta';
-import Footer from '../components/Footer';
+import { useDocumentTitle } from '../utils/useDocumentTitle';
 
 export default function LandingPage() {
+  useDocumentTitle('');
+
   return (
     <>
-      <Header />
-      <main id="main-content" tabIndex="-1" style={{ outline: 'none' }}>
-        <Hero />
-        <SignalsStrip />
-        <LiveDemo />
-        <HowItWorks />
-        <VerdictLevels />
-        <Features />
-        <PrivacyHonesty />
-        <Faq />
-        <FinalCta />
-      </main>
-      <Footer />
+      <Hero />
+      <SignalsStrip />
+      <LiveDemo />
+      <HowItWorks />
+      <VerdictLevels />
+      <Features />
+      <PrivacyHonesty />
+      <Faq />
+      <FinalCta />
     </>
   );
 }

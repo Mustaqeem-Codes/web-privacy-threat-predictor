@@ -1,0 +1,39 @@
+.protected-route__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding-block: var(--space-12);
+  min-height: 40vh;
+  text-align: center;
+}
+
+.protected-route__spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-brand);
+  border-radius: var(--radius-full);
+  animation: protected-route-spin 0.8s linear infinite;
+}
+
+.protected-route__text {
+  font-size: var(--text-base);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+@keyframes protected-route-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .protected-route__spinner {
+    animation: none;
+    border-top-color: var(--color-brand);
+    border-right-color: var(--color-brand);
+  }
+}

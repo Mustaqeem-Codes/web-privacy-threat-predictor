@@ -1,0 +1,22 @@
+.placeholder-page {
+  padding-block: var(--section-pad-y);
+  background-color: var(--color-bg);
+}
+
+.placeholder-page__container {
+  max-width: 720px;
+}
+
+.placeholder-page__title {
+  color: var(--color-text);
+  margin-bottom: var(--space-3);
+}
+
+.placeholder-page__title:focus {
+  outline: none;
+}
+
+.placeholder-page__subtitle {
+  color: var(--color-text-muted);
+  margin: 0;
+}

@@ -1,8 +1,7 @@
-import React from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { BRAND_NAME } from '../constants/site';
 import { scrollToSection } from '../utils/scrollToSection';
-import '../styles/hero.css';
+import '../styles/Hero.css';
 
 const ChromeIcon = ({ size = 20, className }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">

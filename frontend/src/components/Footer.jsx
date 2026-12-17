@@ -1,42 +1,40 @@
-import { BRAND_NAME, NAV_ITEMS } from '../constants/site'
-import { scrollToSection } from '../utils/scrollToSection'
-import '../styles/Footer.css'
+import { Link, useLocation } from 'react-router-dom';
+import { BRAND_NAME, NAV_ITEMS } from '../constants/site';
+import { scrollToSection } from '../utils/scrollToSection';
+import '../styles/Footer.css';
 
 export default function Footer() {
-  const currentYear = new Date().getFullYear()
+  const currentYear = new Date().getFullYear();
+  const location = useLocation();
+  const isHomePage = location.pathname === '/';
 
-  const handleNavClick = (e, href) => {
-    e.preventDefault()
-    scrollToSection(href)
-  }
+  const handleSectionClick = (e, hash) => {
+    if (isHomePage) {
+      e.preventDefault();
+      scrollToSection(hash);
+    }
+  };
 
   return (
     <footer className="footer">
       <div className="container footer__container">
         <div className="footer__top">
           <div className="footer__brand-col">
-            <a
-              href="#top"
+            <Link
+              to="/"
               className="footer__logo"
-              onClick={(e) => handleNavClick(e, '#top')}
+              onClick={(e) => handleSectionClick(e, '#top')}
             >
-              <a
-                href="#top"
-                className="footer__logo"
-                onClick={(e) => handleNavClick(e, '#top')}
-              >
-                <img
-                  src="/logo.svg"
-                  alt=""
-                  width="24"
-                  height="24"
-                  className="footer__logo-mark"
-                  aria-hidden="true"
-                />
-                <span className="footer__brand-name">{BRAND_NAME}</span>
-              </a>
+              <img
+                src="/logo.svg"
+                alt=""
+                width="24"
+                height="24"
+                className="footer__logo-mark"
+                aria-hidden="true"
+              />
               <span className="footer__brand-name">{BRAND_NAME}</span>
-            </a>
+            </Link>
             <p className="footer__tagline">
               A student project: privacy threat prediction in the browser.
             </p>
@@ -46,13 +44,19 @@ export default function Footer() {
             <ul className="footer__nav-list">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
-                  <a
-                    href={item.href}
-                    className="footer__nav-link"
-                    onClick={(e) => handleNavClick(e, item.href)}
-                  >
-                    {item.label}
-                  </a>
+                  {isHomePage ? (
+                    <a
+                      href={item.href}
+                      className="footer__nav-link"
+                      onClick={(e) => handleSectionClick(e, item.href)}
+                    >
+                      {item.label}
+                    </a>
+                  ) : (
+                    <Link to={`/${item.href}`} className="footer__nav-link">
+                      {item.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -62,19 +66,23 @@ export default function Footer() {
         <div className="footer__bottom">
           <div className="footer__disclaimer">
             <p>Proof of concept. Verdicts are estimates.</p>
-            <p>
-              &copy; {currentYear} {BRAND_NAME}.
-            </p>
+            <p>&copy; {currentYear} {BRAND_NAME}.</p>
           </div>
-          <a
-            href="#top"
-            className="footer__back-to-top"
-            onClick={(e) => handleNavClick(e, '#top')}
-          >
-            Back to top
-          </a>
+          {isHomePage ? (
+            <a
+              href="#top"
+              className="footer__back-to-top"
+              onClick={(e) => handleSectionClick(e, '#top')}
+            >
+              Back to top
+            </a>
+          ) : (
+            <Link to="/" className="footer__back-to-top">
+              Back to home
+            </Link>
+          )}
         </div>
       </div>
     </footer>
-  )
+  );
 }
