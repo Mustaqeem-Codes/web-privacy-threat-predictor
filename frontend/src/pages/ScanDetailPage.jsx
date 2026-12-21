@@ -4,6 +4,7 @@ import { ArrowLeft, Sparkles, ThumbsUp, ThumbsDown, Check } from 'lucide-react';
 import { getScan, explainScan, sendFeedback, API_ERROR_CODES } from '../services/api';
 import { useDocumentTitle } from '../utils/useDocumentTitle';
 import { formatDate } from '../utils/formatDate';
+import { formatPercent } from '../utils/formatPercent';
 import VerdictBadge from '../components/VerdictBadge';
 import ProbabilityBars from '../components/ProbabilityBars';
 import ReasonList from '../components/ReasonList';
@@ -91,6 +92,8 @@ export default function ScanDetailPage() {
   const [loadError, setLoadError] = useState(null);
 
   const [explanation, setExplanation] = useState('');
+  const [explanationSource, setExplanationSource] = useState('');
+  const [explanationCached, setExplanationCached] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const [explainError, setExplainError] = useState(null);
 
@@ -130,6 +133,8 @@ export default function ScanDetailPage() {
       } else {
         setScan(parsedScan);
         setExplanation(extractExplanationText(parsedScan, null));
+        setExplanationSource(parsedScan.explanationSource || '');
+        setExplanationCached(false);
         if (parsedScan.feedback && typeof parsedScan.feedback === 'object') {
           if (typeof parsedScan.feedback.agree === 'boolean') {
             setAgree(parsedScan.feedback.agree);
@@ -179,6 +184,8 @@ export default function ScanDetailPage() {
       const text = extractExplanationText(scan, res);
       if (text) {
         setExplanation(text);
+        setExplanationSource(res?.generatedBy || '');
+        setExplanationCached(Boolean(res?.cached));
         window.requestAnimationFrame(() => {
           explanationBoxRef.current?.focus();
         });
@@ -232,6 +239,14 @@ export default function ScanDetailPage() {
 
   const verdict = scan ? getVerdict(scan) : 'unknown';
   const confidence = scan ? getConfidence(scan) : null;
+  const confidenceLabel =
+    confidence === null
+      ? ''
+      : confidence >= 0.8
+        ? 'High confidence'
+        : confidence >= 0.6
+          ? 'Medium confidence'
+          : 'Low confidence';
   const probabilities = scan ? getProbabilities(scan) : {};
   const reasons = scan ? getReasons(scan) : [];
   const hostname = scan ? getHostname(scan) : 'Scan details';
@@ -287,7 +302,16 @@ export default function ScanDetailPage() {
                   {hostname}
                 </h1>
                 <VerdictBadge verdict={verdict} confidence={confidence} size="lg" />
+                {scan.uncertain && (
+                  <span className="scan-detail__best-guess">Best guess</span>
+                )}
               </div>
+
+              {confidence !== null && (
+                <p className="scan-detail__confidence">
+                  {confidenceLabel}: {formatPercent(confidence)}
+                </p>
+              )}
 
               {dateInfo && dateInfo.dateTimeAttr && (
                 <p className="scan-detail__timestamp">
@@ -299,6 +323,12 @@ export default function ScanDetailPage() {
                 </p>
               )}
             </header>
+
+            {scan.uncertain && (
+              <Alert variant="info" title="Not sure about this one">
+                <p>The model&apos;s confidence is below 60%, so treat this result as a hint, not a verdict.</p>
+              </Alert>
+            )}
 
             <div className="scan-detail__grid">
               <section className="scan-detail__card" aria-labelledby="breakdown-heading">
@@ -367,6 +397,19 @@ export default function ScanDetailPage() {
                   aria-label="Plain-English explanation"
                 >
                   <p className="scan-detail__explanation-text">{explanation}</p>
+                  {explanationSource === 'gemini' && (
+                    <p className="scan-detail__explanation-caption">
+                      Written by an AI assistant from the model&apos;s reasons. It cannot change the verdict.
+                    </p>
+                  )}
+                  {explanationSource === 'template' && (
+                    <p className="scan-detail__explanation-caption">
+                      Standard explanation (AI assistant unavailable right now).
+                    </p>
+                  )}
+                  {explanationCached && (
+                    <p className="scan-detail__explanation-caption">Cached explanation.</p>
+                  )}
                   <p className="scan-detail__disclaimer">
                     Estimates from a student project can be wrong. Use your own judgment on sensitive sites.
                   </p>
@@ -428,6 +471,7 @@ export default function ScanDetailPage() {
                   <textarea
                     id="feedback-comment"
                     rows="3"
+                    maxLength={500}
                     value={comment}
                     onChange={(e) => {
                       setComment(e.target.value);
@@ -437,6 +481,9 @@ export default function ScanDetailPage() {
                     placeholder="Example: This is a normal news site I trust."
                     className="scan-detail__textarea"
                   />
+                  <p className="scan-detail__comment-counter" aria-live="polite">
+                    {comment.length}/500
+                  </p>
                 </div>
 
                 {feedbackError && (

@@ -9,6 +9,7 @@ import VerdictBadge from '../components/VerdictBadge';
 import Skeleton from '../components/Skeleton';
 import Alert from '../components/Alert';
 import EmptyState from '../components/EmptyState';
+import Spinner from '../components/Spinner';
 import '../styles/DashboardPage.css';
 
 const FILTER_OPTIONS = [
@@ -65,6 +66,9 @@ export default function DashboardPage() {
   const [scans, setScans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorAlert, setErrorAlert] = useState(null);
+  const [nextBefore, setNextBefore] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -75,6 +79,8 @@ export default function DashboardPage() {
     try {
       const data = await getHistory({ limit: 50 });
       setScans(extractScansList(data));
+      setNextBefore(data?.nextBefore ?? null);
+      setLoadMoreError(null);
     } catch (err) {
       const code = err?.code || API_ERROR_CODES.INTERNAL_ERROR;
       if (code === API_ERROR_CODES.NETWORK) {
@@ -90,6 +96,38 @@ export default function DashboardPage() {
       setLoading(false);
     }
   }, []);
+
+  const loadMore = useCallback(async () => {
+    if (!nextBefore || loadingMore) return;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const data = await getHistory({ limit: 50, before: nextBefore });
+      const newScans = extractScansList(data);
+      setScans((current) => {
+        const existingIds = new Set(current.map((scan) => scan?.scanId).filter(Boolean));
+        return [
+          ...current,
+          ...newScans.filter((scan) => {
+            if (!scan?.scanId || existingIds.has(scan.scanId)) return false;
+            existingIds.add(scan.scanId);
+            return true;
+          }),
+        ];
+      });
+      setNextBefore(data?.nextBefore ?? null);
+    } catch (err) {
+      const code = err?.code || API_ERROR_CODES.INTERNAL_ERROR;
+      setLoadMoreError(
+        code === API_ERROR_CODES.NETWORK
+          ? err.message || "Can't reach the server. Check your connection and try again."
+          : "We couldn't load more scans right now. Try again."
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, nextBefore]);
 
   useEffect(() => {
     loadHistory();
@@ -156,24 +194,31 @@ export default function DashboardPage() {
         </div>
 
         {!loading && !errorAlert && scans.length > 0 && (
-          <div className="dashboard__summary" aria-label="Scan counts by verdict">
-            <div className="dashboard__stat">
-              <span className="dashboard__stat-value">{counts.all}</span>
-              <span className="dashboard__stat-label">Total scans</span>
+          <>
+            {nextBefore !== null && (
+              <p className="dashboard__summary-note">
+                Counts are of the {scans.length} loaded scans.
+              </p>
+            )}
+            <div className="dashboard__summary" aria-label="Scan counts by verdict">
+              <div className="dashboard__stat">
+                <span className="dashboard__stat-value">{counts.all}</span>
+                <span className="dashboard__stat-label">Total scans</span>
+              </div>
+              <div className="dashboard__stat dashboard__stat--safe">
+                <span className="dashboard__stat-value">{counts.safe}</span>
+                <span className="dashboard__stat-label">Safe</span>
+              </div>
+              <div className="dashboard__stat dashboard__stat--suspicious">
+                <span className="dashboard__stat-value">{counts.suspicious}</span>
+                <span className="dashboard__stat-label">Suspicious</span>
+              </div>
+              <div className="dashboard__stat dashboard__stat--threat">
+                <span className="dashboard__stat-value">{counts.threat}</span>
+                <span className="dashboard__stat-label">Threat</span>
+              </div>
             </div>
-            <div className="dashboard__stat dashboard__stat--safe">
-              <span className="dashboard__stat-value">{counts.safe}</span>
-              <span className="dashboard__stat-label">Safe</span>
-            </div>
-            <div className="dashboard__stat dashboard__stat--suspicious">
-              <span className="dashboard__stat-value">{counts.suspicious}</span>
-              <span className="dashboard__stat-label">Suspicious</span>
-            </div>
-            <div className="dashboard__stat dashboard__stat--threat">
-              <span className="dashboard__stat-value">{counts.threat}</span>
-              <span className="dashboard__stat-label">Threat</span>
-            </div>
-          </div>
+          </>
         )}
 
         {errorAlert && (
@@ -318,6 +363,25 @@ export default function DashboardPage() {
                 );
               })}
             </ul>
+          </div>
+        )}
+
+        {nextBefore !== null && !loading && !errorAlert && (
+          <div className="dashboard__load-more">
+            {loadMoreError && (
+              <Alert variant="error" title="Could not load more scans">
+                <p>{loadMoreError}</p>
+              </Alert>
+            )}
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={loadMore}
+              disabled={loadingMore}
+            >
+              {loadingMore && <Spinner label="Loading more scans" />}
+              <span>{loadingMore ? 'Loading more...' : loadMoreError ? 'Retry loading more' : 'Load more'}</span>
+            </button>
           </div>
         )}
       </div>
