@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PrivacyLens</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="popup__header">
+        <div>
+          <h1 class="popup__title">PrivacyLens</h1>
+          <p id="auth-summary" class="popup__subtitle">Signed out</p>
+        </div>
+        <div class="popup__actions">
+          <button id="refresh-btn" type="button" class="popup__btn popup__btn--ghost">Refresh</button>
+          <button id="logout-btn" type="button" class="popup__btn popup__btn--ghost" hidden>Log out</button>
+        </div>
+      </header>
+
+      <section id="login-panel" class="popup__card" aria-label="Account login">
+        <h2 class="popup__heading">Log in to scan</h2>
+        <form id="login-form" class="popup__form" novalidate>
+          <label class="popup__label" for="api-base">API URL</label>
+          <input id="api-base" type="url" class="popup__input" value="http://127.0.0.1:5000" />
+
+          <label class="popup__label" for="login-email">Email</label>
+          <input id="login-email" type="email" class="popup__input" autocomplete="email" required />
+
+          <label class="popup__label" for="login-password">Password</label>
+          <input id="login-password" type="password" class="popup__input" autocomplete="current-password" required />
+
+          <button id="login-submit" type="submit" class="popup__btn">Log in</button>
+        </form>
+      </section>
+
+      <div id="status" class="popup__status" role="status" aria-live="polite">
+        Loading tab counters...
+      </div>
+
+      <section id="verdict-card" class="popup__card popup__verdict" hidden aria-live="polite">
+        <div class="popup__verdict-top">
+          <span id="verdict-label" class="popup__badge">-</span>
+          <span id="verdict-confidence" class="popup__mono"></span>
+        </div>
+        <p id="verdict-host" class="popup__mono"></p>
+        <p id="verdict-explanation" class="popup__body-text"></p>
+        <a id="dashboard-link" class="popup__link" href="http://localhost:5173/dashboard" target="_blank" rel="noopener noreferrer">
+          Open scan in dashboard
+        </a>
+      </section>
+
+      <section id="summary" class="popup__summary" hidden aria-label="Tab summary">
+        <dl class="popup__meta">
+          <div class="popup__meta-cell">
+            <dt>Hostname</dt>
+            <dd id="meta-host">-</dd>
+          </div>
+          <div class="popup__meta-cell">
+            <dt>Frames</dt>
+            <dd id="meta-frames">0</dd>
+          </div>
+          <div class="popup__meta-cell">
+            <dt>Elapsed (s)</dt>
+            <dd id="meta-elapsed">0</dd>
+          </div>
+          <div class="popup__meta-cell">
+            <dt>Window (15s)</dt>
+            <dd id="meta-scan-window">collecting</dd>
+          </div>
+          <div class="popup__meta-cell popup__meta-cell--wide">
+            <dt>Vector (all / no_net)</dt>
+            <dd id="meta-vector-counts">56 / 46</dd>
+          </div>
+        </dl>
+
+        <button id="scan-btn" type="button" class="popup__btn popup__btn--full" disabled>
+          Scan current site
+        </button>
+      </section>
+
+      <section id="net-section" class="popup__section" hidden aria-label="Network summary">
+        <h2 class="popup__heading">Network signals (net_*)</h2>
+        <div class="popup__table-wrap">
+          <table class="popup__table">
+            <thead>
+              <tr>
+                <th scope="col">Feature</th>
+                <th scope="col">Value</th>
+              </tr>
+            </thead>
+            <tbody id="net-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="group-a" class="popup__section" hidden aria-label="Group A counters">
+        <h2 class="popup__heading">Group A counters (30)</h2>
+        <div class="popup__table-wrap">
+          <table class="popup__table">
+            <thead>
+              <tr>
+                <th scope="col">Counter</th>
+                <th scope="col">Value</th>
+              </tr>
+            </thead>
+            <tbody id="group-a-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <details id="extra-details" class="popup__details" hidden>
+        <summary class="popup__summary-btn">Extra counters (4)</summary>
+        <div class="popup__table-wrap">
+          <table class="popup__table">
+            <thead>
+              <tr>
+                <th scope="col">Counter</th>
+                <th scope="col">Value</th>
+              </tr>
+            </thead>
+            <tbody id="extra-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PrivacyLens Step E1 Test Page</title>
+    <!--
+      Expected counters after 2s timer + 1s flush:
+      - frames.n: 2 (top document + 1 same-origin srcdoc iframe)
+      - cookie_writes: 5 (3 in parent + 2 in iframe)
+      - cookie_reads: 2
+      - canvas_toDataURL: 2
+      - canvas_text_draw: 4 (fillText x4)
+      - canvas_text_before_read: 2 (both toDataURL calls occur after fillText)
+      - canvas_measureText: 1
+      - ls_set: 3, ls_get: 2
+      - ss_set: 2
+      - fetch_calls: 1, xhr_calls: 1
+      - beacon_calls: 1, beacon_bytes: 10
+      - nav_hardwareConcurrency: 1, nav_deviceMemory: 1, nav_plugins: 1, nav_languages: 1
+      - screen_reads: >= 1 (explicit screen.width read; browser/layout may add extra reads)
+    -->
+  </head>
+  <body>
+    <h1>PrivacyLens Step E1 Test Page</h1>
+    <p id="status">Waiting 2 seconds to run test calls...</p>
+    <iframe title="Child frame" srcdoc="<script>document.cookie='f1=1';document.cookie='f2=2';</script><p>Frame</p>"></iframe>
+    <script>
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          document.cookie = 'a=1';
+          document.cookie = 'b=2';
+          document.cookie = 'c=3';
+          void document.cookie;
+          void document.cookie;
+
+          const canvas = document.createElement('canvas');
+          canvas.width = 120;
+          canvas.height = 40;
+          const ctx = canvas.getContext('2d');
+          ctx.fillText('1', 2, 10);
+          ctx.fillText('2', 2, 20);
+          ctx.fillText('3', 2, 30);
+          ctx.fillText('4', 2, 38);
+          ctx.measureText('test');
+          void canvas.toDataURL();
+          void canvas.toDataURL();
+
+          localStorage.setItem('k1', 'v1');
+          localStorage.setItem('k2', 'v2');
+          localStorage.setItem('k3', 'v3');
+          localStorage.getItem('k1');
+          localStorage.getItem('k2');
+
+          sessionStorage.setItem('s1', 'v1');
+          sessionStorage.setItem('s2', 'v2');
+
+          fetch('./test-page.html', { cache: 'no-store' }).catch(() => {});
+
+          const xhr = new XMLHttpRequest();
+          xhr.open('GET', './test-page.html', true);
+          xhr.send();
+
+          navigator.sendBeacon('./test-page.html', '0123456789');
+
+          void navigator.hardwareConcurrency;
+          void navigator.deviceMemory;
+          void navigator.plugins;
+          void navigator.languages;
+          void screen.width;
+
+          document.getElementById('status').textContent = 'Test actions executed.';
+        }, 2000);
+      });
+    </script>
+  </body>
+</html>

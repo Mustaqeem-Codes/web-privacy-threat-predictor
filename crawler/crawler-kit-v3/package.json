@@ -1,0 +1,13 @@
+{
+  "name": "privacy-crawler",
+  "version": "0.3.0",
+  "private": true,
+  "scripts": {
+    "pilot": "node crawler.js --seeds data/seeds.csv --out data/raw_pilot_v3.jsonl --limit 30 --max-pages 4 --concurrency 2 --dwell 1500",
+    "crawl": "node crawler.js --seeds data/seeds.csv --out data/raw_v3.jsonl --max-pages 4 --concurrency 8 --dwell 2500"
+  },
+  "dependencies": {
+    "playwright": "^1.48.0",
+    "tldts": "^6.1.0"
+  }
+}
