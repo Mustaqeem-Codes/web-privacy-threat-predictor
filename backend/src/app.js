@@ -14,7 +14,20 @@ import scanRouter from "./routes/scan.js";
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: config.corsOrigin }));
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || config.corsOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+
+    const isExtensionOrigin = origin.startsWith("chrome-extension://");
+    const extensionAllowed =
+      isExtensionOrigin &&
+      (config.extensionOrigins.length === 0 || config.extensionOrigins.includes(origin));
+    callback(null, extensionAllowed);
+  },
+}));
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/health", healthRouter);
