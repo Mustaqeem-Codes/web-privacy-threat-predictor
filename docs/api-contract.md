@@ -1,4 +1,4 @@
-# API Contract v0.2
+# API Contract v0.3
 
 This file is the single source of truth for how the extension, frontend, backend and ML service talk to each other. If code and this file disagree, fix one of them in the same pull request.
 
@@ -94,6 +94,12 @@ Response 201: `{ "token": "<jwt>", "user": { "id": "...", "email": "a@b.com" } }
 Request: `{ "email": "a@b.com", "password": "..." }`
 Response 200: same as register. Wrong credentials give 401 `UNAUTHORIZED`.
 
+### GET /api/auth/me (protected)
+
+Response 200: `{ "user": { "id": "...", "email": "a@b.com" } }`
+
+The `user` object has the same shape as the user returned by register and login.
+
 ### POST /api/scan (protected)
 
 Request:
@@ -144,15 +150,22 @@ Response 200: the same object as the POST /api/scan response. A scan that belong
 ### POST /api/explain (protected)
 
 Request: `{ "scanId": "665f..." }`
-The backend gives the LLM only the verdict and the `reasons` list. It never sends the hostname, the URL or the raw page data. The text is cached on the scan, so asking again does not call the LLM again.
+The backend gives the LLM only the verdict and the `reasons` list. It never sends the hostname, the URL or the raw page data. This route is limited to 10 requests per minute per user.
 
 Response 200:
 
 ```json
-{ "scanId": "665f...", "explanation": "Plain English text.", "cached": false, "generatedBy": "gemini" }
+{
+  "scanId": "665f...",
+  "explanation": "Plain English text.",
+  "generatedBy": "gemini",
+  "cached": false
+}
 ```
 
-If the LLM fails, the response is 200 with a fixed template text built from the reasons and `"generatedBy": "template"`. The user always gets an explanation.
+`generatedBy` is `"gemini"` when the LLM generated the explanation and `"template"` when the fallback was used. `cached` is `true` when a previously saved Gemini explanation was returned, and `false` for a newly generated response.
+
+Only Gemini explanations are cached on the scan. If Gemini is unavailable, the backend returns a 200 response with a fixed template explanation built from the verdict and reasons, marked `"generatedBy": "template"`; template responses are not cached, so a later request can try Gemini again.
 
 ### POST /api/feedback (protected)
 

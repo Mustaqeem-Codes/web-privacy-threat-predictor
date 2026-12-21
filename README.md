@@ -48,7 +48,7 @@ web-privacy-threat-predictor/
 ├── frontend/      # React dashboard
 ├── extension/     # Chrome extension (Manifest V3)
 ├── crawler/       # Playwright crawler used to build the dataset
-├── data/          # datasets (dataset.csv, features_final.csv)
+├── data/          # datasets (dataset.csv, features.csv)
 └── docs/          # API contract, reports, wireframes, usability study
 ```
 
@@ -72,23 +72,30 @@ cd web-privacy-threat-predictor
 
 ### 2. Environment variables
 
-Never commit `.env` files. Copy each example file and fill in your own values.
+Never commit `.env` files. Copy the backend and frontend examples and fill in your own values. The ML service reads `MODEL_FILE` from the process environment with `os.getenv`; it does not load `.env` files automatically, and defaults to `rf_all_v1.joblib`.
 
 ```powershell
 copy backend\.env.example backend\.env
-copy ml-service\.env.example ml-service\.env
 copy frontend\.env.example frontend\.env
 ```
 
-Keys we will use (details added as each part is built):
+To select another ML model, set `$env:MODEL_FILE="rf_no_net_v1.joblib"` in the same PowerShell window before starting the ML service.
+
+Backend values belong in `backend/.env`; the example includes `PORT`, `CORS_ORIGIN`, `EXTENSION_ORIGINS`, `ML_SERVICE_URL`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `GEMINI_API_KEY`, and `GEMINI_MODEL`. Keep the real `.env` files private.
 
 | File | Variable | Purpose |
 |------|----------|---------|
 | `backend/.env` | `MONGODB_URI` | MongoDB connection string |
 | `backend/.env` | `JWT_SECRET` | Secret for signing login tokens |
 | `backend/.env` | `GEMINI_API_KEY` | AI explanation API key |
+| `backend/.env` | `GEMINI_MODEL` | Gemini model name |
+| `backend/.env` | `PORT` | Express API port |
+| `backend/.env` | `CORS_ORIGIN` | Comma-separated website origins allowed by the API |
+| `backend/.env` | `EXTENSION_ORIGINS` | Optional comma-separated Chrome extension origins; blank allows any extension origin |
+| `backend/.env` | `JWT_EXPIRES_IN` | Login token lifetime |
 | `backend/.env` | `ML_SERVICE_URL` | Address of the FastAPI service |
 | `frontend/.env` | `VITE_API_URL` | Address of the Express API |
+| `ml-service/.env.example` | `MODEL_FILE` | Model filename; `app/main.py` reads the process environment and does not load `.env` automatically |
 
 ### 3. ML / data science (`ml/`)
 
@@ -108,7 +115,7 @@ cd ml-service
 python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000
 ```
 
 ### 5. Backend (`backend/`)
