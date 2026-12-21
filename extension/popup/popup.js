@@ -11,12 +11,11 @@ import {
 
 const ext = globalThis.browser ?? globalThis.chrome;
 
-const refreshBtn = document.getElementById('refresh-btn');
 const logoutBtn = document.getElementById('logout-btn');
 const authSummary = document.getElementById('auth-summary');
 const loginPanel = document.getElementById('login-panel');
 const loginForm = document.getElementById('login-form');
-const apiBaseInput = document.getElementById('api-base');
+const apiBaseInput = document.getElementById('api-base'); // optional if removed from HTML
 const emailInput = document.getElementById('login-email');
 const passwordInput = document.getElementById('login-password');
 const loginSubmit = document.getElementById('login-submit');
@@ -47,11 +46,20 @@ const metaVectorCounts = document.getElementById('meta-vector-counts');
 let authState = { token: '', user: null, apiBaseUrl: DEFAULT_API_BASE_URL };
 let activeTabId = null;
 let isScanning = false;
+let errorSticky = false;
+let statusHoldUntil = 0;
 
-function setStatus(text, isError = false) {
+function setStatus(text, isError = false, holdMs = 0) {
+  errorSticky = Boolean(isError);
+  statusHoldUntil = holdMs > 0 ? Date.now() + holdMs : 0;
   statusEl.textContent = text;
-  statusEl.classList.toggle('popup__status--error', isError);
+  statusEl.classList.toggle('popup__status--error', errorSticky);
   statusEl.hidden = false;
+}
+
+function clearStatusIfAllowed() {
+  if (errorSticky || Date.now() < statusHoldUntil) return;
+  statusEl.hidden = true;
 }
 
 function renderTable(tbody, keys, values, prefix = '') {
@@ -110,7 +118,7 @@ function renderVerdict(scanResponse, fallbackHost) {
 async function refresh() {
   try {
     authState = await getStoredAuth();
-    if (!apiBaseInput.value) {
+    if (apiBaseInput && !apiBaseInput.value) {
       apiBaseInput.value = authState.apiBaseUrl || DEFAULT_API_BASE_URL;
     }
 
@@ -124,7 +132,9 @@ async function refresh() {
       netSection.hidden = true;
       groupASection.hidden = true;
       extraDetails.hidden = true;
-      setStatus('No active tab found.');
+      if (!errorSticky && Date.now() >= statusHoldUntil) {
+        setStatus('No active tab found.');
+      }
       return;
     }
 
@@ -134,9 +144,11 @@ async function refresh() {
       netSection.hidden = true;
       groupASection.hidden = true;
       extraDetails.hidden = true;
-      setStatus(
-        'No data for this page yet. Chrome pages, new tabs, or pages opened before installing PrivacyLens need a reload.'
-      );
+      if (!errorSticky && Date.now() >= statusHoldUntil) {
+        setStatus(
+          'No data for this page yet. Chrome pages, new tabs, or pages opened before installing PrivacyLens need a reload.'
+        );
+      }
       return;
     }
 
@@ -163,7 +175,7 @@ async function refresh() {
     renderTable(groupABody, GROUP_A_COUNTERS, pt);
     renderTable(extraBody, EXTRA_COUNTERS, pt);
 
-    statusEl.hidden = true;
+    clearStatusIfAllowed();
     summaryEl.hidden = false;
     netSection.hidden = false;
     groupASection.hidden = false;
@@ -177,19 +189,20 @@ loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const email = emailInput.value.trim();
   const password = passwordInput.value;
-  const apiBaseUrl = apiBaseInput.value.trim() || DEFAULT_API_BASE_URL;
+  const apiBaseUrl = (apiBaseInput && apiBaseInput.value.trim()) || DEFAULT_API_BASE_URL;
 
   if (!email || !password) {
     setStatus('Enter both your email and password.', true);
     return;
   }
 
+  errorSticky = false;
   loginSubmit.disabled = true;
   try {
     authState = await loginExtension(email, password, apiBaseUrl);
     passwordInput.value = '';
     syncAuthUi();
-    setStatus('Signed in. You can scan the current site.');
+    setStatus('Signed in! You can scan this site now.', false, 4000);
     await refresh();
   } catch (err) {
     setStatus(err?.message || 'Sign-in failed.', true);
@@ -203,14 +216,15 @@ logoutBtn.addEventListener('click', async () => {
   authState = { token: '', user: null, apiBaseUrl: authState.apiBaseUrl };
   verdictCard.hidden = true;
   syncAuthUi();
-  setStatus('Signed out.');
+  setStatus('Signed out.', false, 3000);
 });
 
 scanBtn.addEventListener('click', async () => {
   if (!authState.token || activeTabId === null || isScanning) return;
   isScanning = true;
+  errorSticky = false;
   syncAuthUi();
-  setStatus('Submitting hostname scan...');
+  setStatus('Submitting hostname scan...', false, 10000);
 
   try {
     const payloadRes = await ext.runtime.sendMessage({
@@ -226,6 +240,8 @@ scanBtn.addEventListener('click', async () => {
       authState.token,
       authState.apiBaseUrl
     );
+    errorSticky = false;
+    statusHoldUntil = 0;
     statusEl.hidden = true;
     renderVerdict(scanRes, payloadRes.payload.hostname);
   } catch (err) {
@@ -234,10 +250,6 @@ scanBtn.addEventListener('click', async () => {
     isScanning = false;
     syncAuthUi();
   }
-});
-
-refreshBtn.addEventListener('click', () => {
-  void refresh();
 });
 
 void refresh();

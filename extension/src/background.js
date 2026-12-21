@@ -310,5 +310,54 @@ ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === 'get-scan-payload') {
+    const tabId = typeof message.tabId === 'number' ? message.tabId : null;
+    void (async () => {
+      await ensureHydrated();
+      if (tabId === null || !tabsState.has(tabId)) {
+        sendResponse({ ok: false, error: 'No scan data captured for this tab.' });
+        return;
+      }
+
+      const entry = tabsState.get(tabId);
+      const { pt, frames } = aggregate(entry.frames);
+      const hostname = getTopHostname(entry.frames, entry.seedHost);
+      const now = Date.now();
+      const netSummary = summarizeNetwork(entry.netBucket, {
+        seedHost: entry.seedHost,
+        finalHost: entry.netBucket?.finalHost || hostname,
+      });
+
+      const bundle = buildFeatureVector({
+        seedHost: entry.seedHost,
+        hostname,
+        finalHost: entry.netBucket?.finalHost || hostname,
+        framesMap: entry.frames,
+        pt,
+        net: netSummary.net,
+        page: entry.page,
+        startedAt: entry.startedAt,
+        now,
+        dwellMs: SCAN_DWELL_MS,
+      });
+
+      sendResponse({
+        ok: true,
+        payload: {
+          hostname: bundle.hostname,
+          finalDomain: bundle.finalDomain,
+          elapsedMs: bundle.timing.elapsedMs,
+          dwellMs: bundle.timing.dwellMs,
+          timingReady: bundle.timing.ready,
+          frames,
+          features: bundle.features,
+          featureVector56: bundle.featureVector56,
+          columns56: bundle.columns56,
+        },
+      });
+    })();
+    return true;
+  }
+
   return false;
 });
