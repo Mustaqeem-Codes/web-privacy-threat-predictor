@@ -71,12 +71,14 @@ export default function LiveDemo() {
   const [inputError, setInputError] = useState(false);
   const resultHeadingRef = useRef(null);
   const errorRef = useRef(null);
+  const scanLockRef = useRef(false);
 
   const normalizeDomain = (str) => {
     return str.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
   };
 
   const runScan = (domainToScan) => {
+    if (scanLockRef.current) return;
     const normalized = normalizeDomain(domainToScan);
     
     if (!normalized) {
@@ -85,6 +87,7 @@ export default function LiveDemo() {
       return;
     }
     
+    scanLockRef.current = true;
     setInputError(false);
     setStatus('loading');
     setResult(null);
@@ -97,6 +100,7 @@ export default function LiveDemo() {
       } else {
         setStatus('not-found');
       }
+      scanLockRef.current = false;
     }, 900);
   };
 

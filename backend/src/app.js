@@ -34,6 +34,7 @@ app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/scan", scanRouter);
 app.use("/api/history", historyRouter);
+app.use("/api/scans", historyRouter);
 app.use("/api/feedback", feedbackRouter);
 app.use("/api/explain", explainRouter);
 

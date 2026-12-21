@@ -5,11 +5,17 @@ export const DEFAULT_WEB_BASE_URL = 'http://localhost:5173';
 export const AUTH_STORAGE_KEY = 'pl_ext_auth_v1';
 
 export class ExtensionApiError extends Error {
-  constructor({ status = 0, code = 'INTERNAL_ERROR', message = 'Request failed.' }) {
+  constructor({
+    status = 0,
+    code = 'INTERNAL_ERROR',
+    message = 'Request failed.',
+    details = {},
+  }) {
     super(message);
     this.name = 'ExtensionApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -91,6 +97,7 @@ async function apiRequest(baseUrl, path, { method = 'GET', token = '', body } = 
       status: response.status,
       code: errObj.code || (response.status === 401 ? 'UNAUTHORIZED' : 'SERVER_ERROR'),
       message: errObj.message || `Request failed (${response.status}).`,
+      details: errObj.details || {},
     });
   }
 
@@ -122,9 +129,17 @@ export async function verifySession(token, apiBaseUrl = DEFAULT_API_BASE_URL) {
 }
 
 export async function submitScanPayload(scanPayload, token, apiBaseUrl = DEFAULT_API_BASE_URL) {
-  return apiRequest(apiBaseUrl, '/api/scan', {
+  const cleanToken = typeof token === 'string' ? token.trim() : '';
+  if (cleanToken) {
+    return apiRequest(apiBaseUrl, '/api/scan', {
+      method: 'POST',
+      token: cleanToken,
+      body: scanPayload,
+    });
+  }
+
+  return apiRequest(apiBaseUrl, '/api/scan/guest', {
     method: 'POST',
-    token,
     body: scanPayload,
   });
 }

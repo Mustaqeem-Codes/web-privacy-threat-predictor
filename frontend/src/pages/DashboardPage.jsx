@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, RefreshCw, ShieldCheck, ArrowUpRight, X } from 'lucide-react';
 import { getHistory, API_ERROR_CODES } from '../services/api';
@@ -71,8 +71,12 @@ export default function DashboardPage() {
   const [loadMoreError, setLoadMoreError] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const historyLoadLockRef = useRef(false);
+  const loadMoreLockRef = useRef(false);
 
   const loadHistory = useCallback(async () => {
+    if (historyLoadLockRef.current) return;
+    historyLoadLockRef.current = true;
     setLoading(true);
     setErrorAlert(null);
 
@@ -93,12 +97,14 @@ export default function DashboardPage() {
         );
       }
     } finally {
+      historyLoadLockRef.current = false;
       setLoading(false);
     }
   }, []);
 
   const loadMore = useCallback(async () => {
-    if (!nextBefore || loadingMore) return;
+    if (!nextBefore || loadingMore || loadMoreLockRef.current) return;
+    loadMoreLockRef.current = true;
     setLoadingMore(true);
     setLoadMoreError(null);
 
@@ -125,6 +131,7 @@ export default function DashboardPage() {
           : "We couldn't load more scans right now. Try again."
       );
     } finally {
+      loadMoreLockRef.current = false;
       setLoadingMore(false);
     }
   }, [loadingMore, nextBefore]);

@@ -105,6 +105,8 @@ export default function ScanDetailPage() {
 
   const explanationBoxRef = useRef(null);
   const feedbackNoticeRef = useRef(null);
+  const explainLockRef = useRef(false);
+  const feedbackLockRef = useRef(false);
 
   const hostnameLabel = scan ? getHostname(scan) : 'Scan details';
   useDocumentTitle(scan ? `${hostnameLabel} — Scan details` : 'Scan details');
@@ -174,8 +176,9 @@ export default function ScanDetailPage() {
   }, [loadScanDetails]);
 
   const handleExplain = async () => {
-    if (!scanId || explaining) return;
+    if (!scanId || explaining || explainLockRef.current) return;
 
+    explainLockRef.current = true;
     setExplaining(true);
     setExplainError(null);
 
@@ -202,19 +205,21 @@ export default function ScanDetailPage() {
         setExplainError('Could not write a plain-English explanation right now. Please try again.');
       }
     } finally {
+      explainLockRef.current = false;
       setExplaining(false);
     }
   };
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
-    if (!scanId || submittingFeedback) return;
+    if (!scanId || submittingFeedback || feedbackLockRef.current) return;
 
     if (agree === null) {
       setFeedbackError('Choose whether you agree or disagree with this verdict first.');
       return;
     }
 
+    feedbackLockRef.current = true;
     setSubmittingFeedback(true);
     setFeedbackError(null);
     setFeedbackSaved(false);
@@ -233,6 +238,7 @@ export default function ScanDetailPage() {
         setFeedbackError('Could not save your feedback right now. Please try again.');
       }
     } finally {
+      feedbackLockRef.current = false;
       setSubmittingFeedback(false);
     }
   };

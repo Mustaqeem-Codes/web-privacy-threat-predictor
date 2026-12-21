@@ -15,10 +15,15 @@ const logoutBtn = document.getElementById('logout-btn');
 const authSummary = document.getElementById('auth-summary');
 const loginPanel = document.getElementById('login-panel');
 const loginForm = document.getElementById('login-form');
-const apiBaseInput = document.getElementById('api-base'); // optional if removed from HTML
+const apiBaseInput = document.getElementById('api-base');
 const emailInput = document.getElementById('login-email');
 const passwordInput = document.getElementById('login-password');
 const loginSubmit = document.getElementById('login-submit');
+
+const ringWrap = document.getElementById('ring-wrap');
+const ringLabel = document.getElementById('ring-label');
+const ringSub = document.getElementById('ring-sub');
+const reloadTabBtn = document.getElementById('reload-tab-btn');
 
 const statusEl = document.getElementById('status');
 const verdictCard = document.getElementById('verdict-card');
@@ -26,7 +31,11 @@ const verdictLabel = document.getElementById('verdict-label');
 const verdictConfidence = document.getElementById('verdict-confidence');
 const verdictHost = document.getElementById('verdict-host');
 const verdictExplanation = document.getElementById('verdict-explanation');
+const verdictSignals = document.getElementById('verdict-signals');
+const guestSaveNote = document.getElementById('guest-save-note');
 const dashboardLink = document.getElementById('dashboard-link');
+const signupLink = document.getElementById('signup-link');
+const historyLink = document.getElementById('history-link');
 
 const summaryEl = document.getElementById('summary');
 const scanBtn = document.getElementById('scan-btn');
@@ -45,9 +54,36 @@ const metaVectorCounts = document.getElementById('meta-vector-counts');
 
 let authState = { token: '', user: null, apiBaseUrl: DEFAULT_API_BASE_URL };
 let activeTabId = null;
+let activeTabScannable = false;
 let isScanning = false;
 let errorSticky = false;
 let statusHoldUntil = 0;
+
+function safeWebUrl(path) {
+  const base = (DEFAULT_WEB_BASE_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+function isScannableUrl(url) {
+  if (typeof url !== 'string' || !url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+signupLink.href = safeWebUrl('/signup');
+historyLink.href = safeWebUrl('/dashboard');
+dashboardLink.href = safeWebUrl('/dashboard');
+
+function setRing(state, label, sub) {
+  ringWrap.dataset.state = state;
+  ringWrap.className = `popup__ring popup__ring--${state}`;
+  ringLabel.textContent = label;
+  ringSub.textContent = sub;
+}
 
 function setStatus(text, isError = false, holdMs = 0) {
   errorSticky = Boolean(isError);
@@ -60,6 +96,37 @@ function setStatus(text, isError = false, holdMs = 0) {
 function clearStatusIfAllowed() {
   if (errorSticky || Date.now() < statusHoldUntil) return;
   statusEl.hidden = true;
+}
+
+function clampSentences(text, maxSentences = 3) {
+  const clean = String(text || '').trim();
+  if (!clean) return 'Verdict recorded. Open the dashboard for score breakdown and feedback.';
+  const parts = clean.match(/[^.!?]+[.!?]?/g) || [clean];
+  return parts.slice(0, maxSentences).join(' ').trim();
+}
+
+function renderSignals(scanResponse) {
+  verdictSignals.textContent = '';
+  const rawSignals =
+    scanResponse?.signals ||
+    scanResponse?.scan?.signals ||
+    scanResponse?.reasons ||
+    scanResponse?.scan?.reasons ||
+    [];
+  if (!Array.isArray(rawSignals) || rawSignals.length === 0) {
+    verdictSignals.hidden = true;
+    return;
+  }
+  for (const item of rawSignals.slice(0, 5)) {
+    const signal = typeof item === 'string' ? item : item?.label || item?.name || item?.feature || '';
+    const text = typeof signal === 'string' ? signal.replace(/_/g, ' ') : '';
+    if (!text) continue;
+    const li = document.createElement('li');
+    li.className = 'popup__chip';
+    li.textContent = text;
+    verdictSignals.appendChild(li);
+  }
+  verdictSignals.hidden = verdictSignals.children.length === 0;
 }
 
 function renderTable(tbody, keys, values, prefix = '') {
@@ -86,13 +153,15 @@ function syncAuthUi() {
   const authed = Boolean(authState.token);
   loginPanel.hidden = authed;
   logoutBtn.hidden = !authed;
+  scanBtn.textContent = isScanning ? 'Scanning...' : 'Scan current site';
   authSummary.textContent = authed
-    ? `Signed in: ${authState.user?.email || 'account'}`
-    : 'Signed out';
-  scanBtn.disabled = !authed || isScanning || activeTabId === null;
+    ? authState.user?.email || 'Signed in'
+    : 'Guest';
+  // Guests can scan too; auth only controls history saving.
+  scanBtn.disabled = isScanning || activeTabId === null || !activeTabScannable;
 }
 
-function renderVerdict(scanResponse, fallbackHost) {
+function renderVerdict(scanResponse, fallbackHost, isGuestScan = false) {
   const scan = scanResponse?.scan && typeof scanResponse.scan === 'object'
     ? scanResponse.scan
     : scanResponse;
@@ -101,18 +170,36 @@ function renderVerdict(scanResponse, fallbackHost) {
     ? `${Math.round(scan.confidence * 100)}%`
     : '';
   const scanId = scan?.scanId || scan?.id || scan?._id || '';
+  const host = scan?.hostname || fallbackHost || '';
+  const saved = scanResponse?.saved !== false && scan?.saved !== false && !isGuestScan;
 
   verdictLabel.textContent = verdict;
   verdictLabel.className = `popup__badge popup__badge--${verdict}`;
   verdictConfidence.textContent = confidence ? `Confidence: ${confidence}` : '';
-  verdictHost.textContent = scan?.hostname || fallbackHost || '';
-  verdictExplanation.textContent =
-    scan?.explanation ||
-    'Verdict recorded. Open the dashboard for score breakdown and feedback.';
-  dashboardLink.href = scanId
-    ? `${DEFAULT_WEB_BASE_URL}/scan/${encodeURIComponent(scanId)}`
-    : `${DEFAULT_WEB_BASE_URL}/dashboard`;
+  verdictHost.textContent = host;
+  verdictExplanation.textContent = clampSentences(
+    scan?.explanation || scanResponse?.explanation,
+    3
+  );
+  renderSignals(scanResponse);
+  guestSaveNote.hidden = saved;
+
+  if (scanId && saved) {
+    dashboardLink.href = safeWebUrl(`/scan/${encodeURIComponent(String(scanId))}`);
+    dashboardLink.textContent = 'Open scan in dashboard';
+    dashboardLink.hidden = false;
+  } else if (saved && authState.token) {
+    dashboardLink.href = safeWebUrl('/dashboard');
+    dashboardLink.textContent = 'Open dashboard';
+    dashboardLink.hidden = false;
+  } else {
+    dashboardLink.hidden = true;
+  }
   verdictCard.hidden = false;
+
+  if (verdict === 'safe' || verdict === 'suspicious' || verdict === 'threat') {
+    setRing(verdict, verdict.toUpperCase(), confidence || host || 'Done');
+  }
 }
 
 async function refresh() {
@@ -125,28 +212,38 @@ async function refresh() {
     const tabs = await ext.tabs.query({ active: true, currentWindow: true });
     const tab = tabs && tabs[0];
     activeTabId = tab && typeof tab.id === 'number' ? tab.id : null;
-    syncAuthUi();
+    const urlScannable = isScannableUrl(tab?.url);
 
-    if (activeTabId === null) {
+    if (activeTabId === null || !urlScannable) {
+      activeTabScannable = false;
+      syncAuthUi();
       summaryEl.hidden = true;
       netSection.hidden = true;
       groupASection.hidden = true;
       extraDetails.hidden = true;
+      reloadTabBtn.hidden = true;
+      metaHost.textContent = 'Browser page';
+      setRing('idle', 'IDLE', 'No site');
       if (!errorSticky && Date.now() >= statusHoldUntil) {
-        setStatus('No active tab found.');
+        setStatus('Browser pages cannot be scanned. Open any website to check its privacy.');
       }
       return;
     }
 
     const res = await ext.runtime.sendMessage({ type: 'get-tab-data', tabId: activeTabId });
     if (!res || !res.ok || !res.data) {
+      activeTabScannable = false;
+      syncAuthUi();
       summaryEl.hidden = true;
       netSection.hidden = true;
       groupASection.hidden = true;
       extraDetails.hidden = true;
+      reloadTabBtn.hidden = false;
+      metaHost.textContent = 'Unavailable';
+      setRing('idle', 'N/A', 'Reload');
       if (!errorSticky && Date.now() >= statusHoldUntil) {
         setStatus(
-          'No data for this page yet. Chrome pages, new tabs, or pages opened before installing PrivacyLens need a reload.'
+          'Sorry, we could not scan this page yet. Reload the tab to start a fresh scan.'
         );
       }
       return;
@@ -163,27 +260,65 @@ async function refresh() {
       featureCount46,
     } = res.data;
 
-    metaHost.textContent = hostname || '(none)';
-    metaFrames.textContent = String(frames?.n ?? 0);
+    const frameCount = Number(frames?.n ?? 0);
+    activeTabScannable = frameCount > 0;
+    syncAuthUi();
+
+    const hostText = hostname || '(none)';
+    metaHost.textContent = hostText;
+    metaFrames.textContent = String(frameCount);
     metaElapsed.textContent = String(Math.floor((elapsedMs || 0) / 1000));
+    const remainingSec = Math.max(0, Math.ceil((timing?.remainingMs ?? 0) / 1000));
     metaScanWindow.textContent = timing?.ready
       ? 'ready (15s)'
-      : `collecting (${Math.ceil((timing?.remainingMs ?? 0) / 1000)}s)`;
+      : `collecting (${remainingSec}s)`;
     metaVectorCounts.textContent = `${featureCount56 ?? 56} / ${featureCount46 ?? 46}`;
+
+    if (!activeTabScannable) {
+      reloadTabBtn.hidden = false;
+      if (!isScanning && verdictCard.hidden) {
+        setRing('idle', 'WAIT', hostText);
+      }
+      if (!errorSticky && Date.now() >= statusHoldUntil) {
+        setStatus('Page frames are not ready yet. Reload the tab if this stays at 0.');
+      }
+    } else {
+      reloadTabBtn.hidden = true;
+      if (!isScanning && verdictCard.hidden) {
+        if (timing?.ready) {
+          setRing('idle', 'READY', hostText);
+        } else {
+          setRing('loading', `${remainingSec}s`, hostText);
+        }
+      }
+      clearStatusIfAllowed();
+    }
 
     renderTable(netBody, NET_FEATURE_KEYS, net, 'net_');
     renderTable(groupABody, GROUP_A_COUNTERS, pt);
     renderTable(extraBody, EXTRA_COUNTERS, pt);
 
-    clearStatusIfAllowed();
     summaryEl.hidden = false;
     netSection.hidden = false;
     groupASection.hidden = false;
     extraDetails.hidden = false;
   } catch {
+    activeTabScannable = false;
+    syncAuthUi();
+    reloadTabBtn.hidden = false;
+    setRing('idle', 'ERR', 'Retry');
     setStatus('Error reading tab counters.', true);
   }
 }
+
+reloadTabBtn.addEventListener('click', async () => {
+  if (activeTabId === null) return;
+  errorSticky = false;
+  setRing('loading', '...', 'Reloading');
+  setStatus('Reloading page...', false, 3000);
+  await ext.tabs.reload(activeTabId);
+  await refresh();
+});
 
 loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -202,7 +337,7 @@ loginForm.addEventListener('submit', async (event) => {
     authState = await loginExtension(email, password, apiBaseUrl);
     passwordInput.value = '';
     syncAuthUi();
-    setStatus('Signed in! You can scan this site now.', false, 4000);
+    setStatus('Signed in! Your scans will now be saved to your history.', false, 4000);
     await refresh();
   } catch (err) {
     setStatus(err?.message || 'Sign-in failed.', true);
@@ -216,15 +351,24 @@ logoutBtn.addEventListener('click', async () => {
   authState = { token: '', user: null, apiBaseUrl: authState.apiBaseUrl };
   verdictCard.hidden = true;
   syncAuthUi();
-  setStatus('Signed out.', false, 3000);
+  setStatus('Signed out. You can still scan as a guest.', false, 3000);
 });
 
 scanBtn.addEventListener('click', async () => {
-  if (!authState.token || activeTabId === null || isScanning) return;
+  if (activeTabId === null || !activeTabScannable || isScanning) return;
   isScanning = true;
   errorSticky = false;
   syncAuthUi();
-  setStatus('Submitting hostname scan...', false, 10000);
+  const hostLabel = metaHost.textContent || 'site';
+  const isGuestScan = !authState.token;
+  setRing('loading', 'SCAN', hostLabel);
+  setStatus(
+    isGuestScan
+      ? `Scanning ${hostLabel} as guest (history won't be saved)...`
+      : `Your site is being scanned (${hostLabel})...`,
+    false,
+    15000
+  );
 
   try {
     const payloadRes = await ext.runtime.sendMessage({
@@ -237,14 +381,19 @@ scanBtn.addEventListener('click', async () => {
 
     const scanRes = await submitScanPayload(
       payloadRes.payload,
-      authState.token,
-      authState.apiBaseUrl
+      authState.token || '',
+      authState.apiBaseUrl || DEFAULT_API_BASE_URL
     );
     errorSticky = false;
     statusHoldUntil = 0;
-    statusEl.hidden = true;
-    renderVerdict(scanRes, payloadRes.payload.hostname);
+    if (isGuestScan) {
+      setStatus('Guest scan complete. Sign in to save history.', false, 5000);
+    } else {
+      statusEl.hidden = true;
+    }
+    renderVerdict(scanRes, payloadRes.payload.hostname, isGuestScan);
   } catch (err) {
+    setRing('idle', 'ERR', hostLabel);
     setStatus(err?.message || 'Scan failed.', true);
   } finally {
     isScanning = false;

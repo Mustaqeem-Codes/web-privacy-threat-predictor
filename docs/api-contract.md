@@ -114,7 +114,7 @@ Request:
 
 The backend sends `features` to the ML service, saves the result, and returns it.
 
-Response 201:
+Response 200:
 
 ```json
 {
@@ -132,6 +132,17 @@ Response 201:
 }
 ```
 
+### POST /api/scan/guest
+
+This guest trial endpoint uses the same ML prediction and explanation flow as
+`POST /api/scan`, but does not create a `Scan` document. It is limited to 5
+requests per minute per IP.
+
+Request: the same body as `POST /api/scan`.
+
+Response 200: the same prediction fields, plus `explanation` and
+`"saved": false`. No saved-scan ID is returned.
+
 ### GET /api/history (protected)
 
 Query: `limit` (default 20, max 100), `before` (optional ISO time, return scans older than this).
@@ -142,6 +153,8 @@ Response 200:
 ```
 
 `nextBefore` is `null` when there are no more items. The list holds only the summary fields. Use GET /api/scan/:scanId for the full result.
+
+`GET /api/scans` is a protected alias for this history endpoint.
 
 ### GET /api/scan/:scanId (protected)
 

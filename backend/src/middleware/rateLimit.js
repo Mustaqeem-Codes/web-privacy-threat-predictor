@@ -31,6 +31,13 @@ export const scanLimiter = rateLimit({
   keyGenerator: (req) => req.userId,
 });
 
+// Guest scans call both the ML service and the explanation provider.
+export const guestScanLimiter = rateLimit({
+  ...base,
+  windowMs: 60 * 1000,
+  limit: 5,
+});
+
 // Explain calls an outside LLM, so it is stricter: 10 per minute per user.
 export const explainLimiter = rateLimit({
   ...base,
