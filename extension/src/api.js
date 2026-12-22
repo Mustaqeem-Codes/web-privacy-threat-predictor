@@ -1,7 +1,7 @@
 const ext = globalThis.browser ?? globalThis.chrome;
 
-export const DEFAULT_API_BASE_URL = 'http://127.0.0.1:5000';
-export const DEFAULT_WEB_BASE_URL = 'http://localhost:5173';
+export const DEFAULT_API_BASE_URL = 'https://privacylens-api-tw06.onrender.com';
+export const DEFAULT_WEB_BASE_URL = 'https://web-privacy-threat-predictor.vercel.app';
 export const AUTH_STORAGE_KEY = 'pl_ext_auth_v1';
 
 export class ExtensionApiError extends Error {
@@ -77,7 +77,7 @@ async function apiRequest(baseUrl, path, { method = 'GET', token = '', body } = 
     throw new ExtensionApiError({
       status: 0,
       code: 'NETWORK',
-      message: "Can't reach the PrivacyLens server. Check that it is running on 127.0.0.1:5000.",
+      message: "Can't reach the PrivacyLens server. Check your internet connection or try again in a moment.",
     });
   }
 
