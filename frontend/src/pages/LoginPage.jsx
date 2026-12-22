@@ -1,8 +1,9 @@
 import { useState, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../utils/useDocumentTitle';
-import { API_ERROR_CODES } from '../services/api';
+import { API_ERROR_CODES, API_BASE_URL } from '../services/api';
 import AuthCard from '../components/AuthCard';
 import TextField from '../components/TextField';
 import Alert from '../components/Alert';
@@ -10,6 +11,7 @@ import Spinner from '../components/Spinner';
 import '../styles/LoginPage.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 function validateEmail(value) {
   const trimmed = value.trim();
@@ -32,7 +34,8 @@ function validatePassword(value) {
 export default function LoginPage() {
   useDocumentTitle('Log in');
 
-  const { login } = useAuth();
+  const auth = useAuth();
+  const { login } = auth;
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -114,6 +117,63 @@ export default function LoginPage() {
   const handlePasswordBlur = () => {
     setTouched((prev) => ({ ...prev, password: true }));
     setErrors((prev) => ({ ...prev, password: validatePassword(password) }));
+  };
+
+  const handleGoogleSuccess = async (credentialResponse) => {
+    if (submitLockRef.current || isSubmitting) return;
+
+    const credential = credentialResponse?.credential;
+    if (!credential) {
+      setServerAlert({
+        variant: 'error',
+        message: 'Google did not return a login token. Please try again.',
+      });
+      focusAlertIfNeeded();
+      return;
+    }
+
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+    setServerAlert(null);
+    setStatusNotice(null);
+
+    try {
+      const baseUrl = (API_BASE_URL || import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+      const res = await fetch(`${baseUrl}/api/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.token) {
+        const message =
+          data?.error?.message ||
+          (typeof data?.error === 'string' ? data.error : null) ||
+          'Google Sign-In failed. Please try again.';
+        throw new Error(message);
+      }
+
+      if (typeof auth.setSession === 'function') {
+        auth.setSession({ token: data.token, user: data.user });
+      } else {
+        window.localStorage.setItem('token', data.token);
+        if (data.user) {
+          window.localStorage.setItem('user', JSON.stringify(data.user));
+        }
+      }
+
+      navigate(destination, { replace: true });
+    } catch (err) {
+      setServerAlert({
+        variant: 'error',
+        message: err?.message || 'Could not complete Google Sign-In. Please try again.',
+      });
+      focusAlertIfNeeded();
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -263,6 +323,21 @@ export default function LoginPage() {
           <span>{isSubmitting ? 'Logging in...' : 'Log in'}</span>
         </button>
       </form>
+
+      {GOOGLE_CLIENT_ID && (
+        <div className="login-form__google" style={{ marginTop: '1rem', display: 'flex', justifyContent: 'center' }}>
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => {
+              setServerAlert({
+                variant: 'error',
+                message: 'Google Sign-In was cancelled or failed.',
+              });
+              focusAlertIfNeeded();
+            }}
+          />
+        </div>
+      )}
     </AuthCard>
   );
 }
