@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../utils/useDocumentTitle';
-import { API_ERROR_CODES, API_BASE_URL } from '../services/api';
+import { API_ERROR_CODES } from '../services/api';
 import AuthCard from '../components/AuthCard';
 import TextField from '../components/TextField';
 import Alert from '../components/Alert';
@@ -138,7 +138,7 @@ export default function LoginPage() {
     setStatusNotice(null);
 
     try {
-      const baseUrl = (API_BASE_URL || import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+      const baseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
       const res = await fetch(`${baseUrl}/api/auth/google`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
