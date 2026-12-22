@@ -211,38 +211,38 @@ export default function ScanDetailPage() {
   };
 
   const handleFeedbackSubmit = async (e) => {
-    e.preventDefault();
-    if (!scanId || submittingFeedback || feedbackLockRef.current) return;
+  e.preventDefault();
+  if (!scanId || submittingFeedback || feedbackLockRef.current) return;
 
-    if (agree === null) {
-      setFeedbackError('Choose whether you agree or disagree with this verdict first.');
-      return;
+  if (agree === null) {
+    setFeedbackError('Choose whether you agree or disagree with this verdict first.');
+    return;
+  }
+
+  feedbackLockRef.current = true;
+  setSubmittingFeedback(true);
+  setFeedbackError(null);
+  setFeedbackSaved(false);
+
+  try {
+    await sendFeedback(scanId, agree, comment);
+    setComment(''); // Clears the feedback field after saving
+    setFeedbackSaved(true);
+    window.requestAnimationFrame(() => {
+      feedbackNoticeRef.current?.focus();
+    });
+  } catch (err) {
+    const code = err?.code || API_ERROR_CODES.INTERNAL_ERROR;
+    if (code === API_ERROR_CODES.NETWORK) {
+      setFeedbackError(err.message || "Can't reach the server. Check your connection and try again.");
+    } else {
+      setFeedbackError('Could not save your feedback right now. Please try again.');
     }
-
-    feedbackLockRef.current = true;
-    setSubmittingFeedback(true);
-    setFeedbackError(null);
-    setFeedbackSaved(false);
-
-    try {
-      await sendFeedback(scanId, agree, comment);
-      setFeedbackSaved(true);
-      window.requestAnimationFrame(() => {
-        feedbackNoticeRef.current?.focus();
-      });
-    } catch (err) {
-      const code = err?.code || API_ERROR_CODES.INTERNAL_ERROR;
-      if (code === API_ERROR_CODES.NETWORK) {
-        setFeedbackError(err.message || "Can't reach the server. Check your connection and try again.");
-      } else {
-        setFeedbackError('Could not save your feedback right now. Please try again.');
-      }
-    } finally {
-      feedbackLockRef.current = false;
-      setSubmittingFeedback(false);
-    }
-  };
-
+  } finally {
+    feedbackLockRef.current = false;
+    setSubmittingFeedback(false);
+  }
+};
   const verdict = scan ? getVerdict(scan) : 'unknown';
   const confidence = scan ? getConfidence(scan) : null;
   const confidenceLabel =
