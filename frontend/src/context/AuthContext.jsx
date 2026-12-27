@@ -69,22 +69,21 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const setSession = useCallback(({ token, user: nextUser }) => {
-    setStoredToken(token);
-    setUser(nextUser || null);
-    setStatus('authed');
-    return nextUser || null;
-  }, []);
-
   const login = useCallback(async (email, password) => {
     const data = await apiLogin(email, password);
-    return setSession({ token: data.token, user: data.user });
-  }, [setSession]);
+    setStoredToken(data.token);
+    setUser(data.user);
+    setStatus('authed');
+    return data.user;
+  }, []);
 
   const register = useCallback(async (email, password) => {
     const data = await apiRegister(email, password);
-    return setSession({ token: data.token, user: data.user });
-  }, [setSession]);
+    setStoredToken(data.token);
+    setUser(data.user);
+    setStatus('authed');
+    return data.user;
+  }, []);
 
   const logout = useCallback(() => {
     clearStoredToken();
@@ -99,9 +98,8 @@ export function AuthProvider({ children }) {
       login,
       register,
       logout,
-      setSession,
     }),
-    [user, status, login, register, logout, setSession]
+    [user, status, login, register, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
