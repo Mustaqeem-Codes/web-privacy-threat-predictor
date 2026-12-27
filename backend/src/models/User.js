@@ -10,25 +10,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 254,
     },
-    passwordHash: {
-      type: String,
-      required: false,
-      select: false,
-    },
-    googleId: {
-      type: String,
-      unique: true,
-      sparse: true,
-    },
-    isVerified: {
-      type: Boolean,
-      default: false,
-    },
-    role: {
-      type: String,
-      enum: ["user", "admin"],
-      default: "user",
-    },
+    passwordHash: { type: String, required: true, select: false },
   },
   { timestamps: true }
 );
