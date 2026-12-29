@@ -8,7 +8,9 @@ export const scrollToSection = (id) => {
 
   if (!element) return;
 
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReducedMotion =
+    document.documentElement.hasAttribute('data-a11y-motion') ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   element.scrollIntoView({
     behavior: prefersReducedMotion ? 'auto' : 'smooth',

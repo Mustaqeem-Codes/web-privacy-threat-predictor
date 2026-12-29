@@ -1,0 +1,210 @@
+.a11y__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.a11y__trigger:hover,
+.a11y__trigger[aria-expanded='true'] {
+  background-color: var(--color-surface-2);
+}
+
+.a11y__panel {
+  position: fixed;
+  top: calc(var(--header-h) + var(--space-2));
+  right: var(--space-3);
+  z-index: 120;
+  width: min(20rem, calc(100vw - 2 * var(--space-3)));
+  max-height: calc(100dvh - var(--header-h) - var(--space-6));
+  overflow-y: auto;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  text-align: left;
+}
+
+.a11y__head,
+.a11y__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.a11y__title {
+  font-size: var(--text-lg);
+}
+
+.a11y__sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  border: none;
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.a11y__sizes legend {
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+}
+
+.a11y__size {
+  flex: 1;
+  position: relative;
+  cursor: pointer;
+}
+
+.a11y__size input {
+  position: absolute;
+  opacity: 0;
+}
+
+.a11y__size span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.a11y__size input:checked + span {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.a11y__size input:focus-visible + span {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.a11y__toggle {
+  min-height: 44px;
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+}
+
+.a11y__toggle input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  accent-color: var(--color-brand);
+}
+
+.a11y__reset {
+  width: 100%;
+  margin-top: var(--space-3);
+}
+
+/* ---- Page-wide effects of each setting ---- */
+html[data-a11y-contrast] {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f0f0f0;
+  --color-border: #000000;
+  --color-text: #000000;
+  --color-text-muted: #111111;
+  --color-brand: #004040;
+  --color-brand-hover: #002626;
+  --color-brand-soft: #e5f5f4;
+  --color-ink-band: #000000;
+  --color-focus: #0000cc;
+  --verdict-safe-text: #0b4520;
+  --verdict-warn-text: #573400;
+  --verdict-threat-text: #730b0b;
+}
+
+html[data-a11y-links] a:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+html[data-a11y-spacing] {
+  --line-height-body: 1.9;
+  --letter-spacing-body: 0.12em;
+}
+
+html[data-a11y-spacing] body {
+  word-spacing: 0.16em;
+}
+
+html[data-a11y-spacing] :is(button, input, select, textarea) {
+  letter-spacing: inherit;
+  word-spacing: inherit;
+}
+
+html[data-a11y-font] {
+  --font-family-body: Verdana, Tahoma, sans-serif;
+  --font-family-heading: Verdana, Tahoma, sans-serif;
+}
+
+html[data-a11y-motion] {
+  scroll-behavior: auto;
+}
+
+html[data-a11y-motion] *,
+html[data-a11y-motion] *::before,
+html[data-a11y-motion] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Large text: switch to the menu button so the header still fits */
+#theme-toggle-slot:empty {
+  display: none;
+}
+
+html[data-a11y-compact] :is(.header__nav, .header__auth-desktop, .header__account) {
+  display: none;
+}
+
+html[data-a11y-compact] .header__menu-toggle {
+  display: flex !important;
+}
+
+html[data-a11y-compact] .header__mobile-menu.is-open {
+  display: flex !important;
+  max-height: calc(100dvh - var(--header-h));
+  overflow-y: auto;
+}
+
+html[data-a11y-compact] .signals-strip * {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+@media (max-width: 420px) {
+  html[data-a11y-compact] .header__brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+}
+
+@media (max-width: 479px) {
+  html[data-a11y-compact] .signals-strip__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html[data-a11y-compact] main {
+  overflow-wrap: anywhere;
+}

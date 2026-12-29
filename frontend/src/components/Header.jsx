@@ -4,6 +4,7 @@ import { Menu, X, ChevronDown, LogOut, User } from 'lucide-react';
 import { BRAND_NAME, NAV_ITEMS } from '../constants/site';
 import { scrollToSection } from '../utils/scrollToSection';
 import { useAuth } from '../context/AuthContext';
+import AccessibilityToolbar from './AccessibilityToolbar';
 import '../styles/Header.css';
 
 export default function Header() {
@@ -207,9 +208,10 @@ export default function Header() {
         </nav>
 
         <div className="header__actions">
-          {/* Future Accessibility & Theme Toggle Slots */}
           <div className="header__slots">
-            <div id="a11y-toolbar-slot" aria-label="Accessibility settings placeholder"></div>
+            <div id="a11y-toolbar-slot">
+              <AccessibilityToolbar />
+            </div>
             <div id="theme-toggle-slot" aria-label="Theme toggle placeholder"></div>
           </div>
 
